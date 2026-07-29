@@ -62,9 +62,22 @@
     const IMAGE_BASE = "https://cdn.jsdelivr.net/gh/Albator2570/stargate-pnj-assets/";
     const PNJ_JSON_URL = "https://raw.githubusercontent.com/Albator2570/stargate-pnj-assets/main/pnj.json";
 
+    const DEFAULT_IMAGE = IMAGE_BASE + "default.png";
+
     fetch(PNJ_JSON_URL)
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText} en récupérant ${PNJ_JSON_URL}`);
+        }
+        return res.json().catch(err => {
+          throw new Error(`pnj.json n'est pas un JSON valide : ${err.message}`);
+        });
+      })
       .then(data => {
+        if (data === null || typeof data !== "object" || Array.isArray(data)) {
+          throw new Error("pnj.json doit contenir un objet { nom: { image_url } }");
+        }
+
         const container = document.getElementById("pnj-list");
         container.innerHTML = "";
 
@@ -72,12 +85,22 @@
           const div = document.createElement("div");
           div.className = "pnj";
 
+          const imageUrl = infos && typeof infos.image_url === "string" ? infos.image_url : "";
           const img = document.createElement("img");
-          const isCustom = infos.image_url && !infos.image_url.includes("default.png");
-          img.src = infos.image_url || IMAGE_BASE + "default.png";
+          const isCustom = imageUrl !== "" && !imageUrl.includes("default.png");
+          img.src = imageUrl || DEFAULT_IMAGE;
           img.alt = name;
           img.onerror = () => {
-            img.src = IMAGE_BASE + "default.png";
+            // Évite une boucle si l'image par défaut est elle aussi indisponible.
+            img.onerror = null;
+            console.error(`Image indisponible pour « ${name} » : ${img.src}`);
+            if (img.src !== DEFAULT_IMAGE) {
+              img.src = DEFAULT_IMAGE;
+              img.onerror = () => {
+                img.onerror = null;
+                console.error(`Image par défaut indisponible : ${DEFAULT_IMAGE}`);
+              };
+            }
           };
 
           const info = document.createElement("div");
@@ -99,7 +122,9 @@
       })
       .catch(err => {
         console.error("Erreur de chargement de pnj.json :", err);
-        document.getElementById("pnj-list").innerText = "⚠️ Erreur lors du chargement de pnj.json";
+        const container = document.getElementById("pnj-list");
+        container.className = "ko";
+        container.innerText = `⚠️ Erreur lors du chargement de pnj.json : ${err && err.message ? err.message : err}`;
       });
   </script>
 
