@@ -68,16 +68,27 @@
         const container = document.getElementById("pnj-list");
         container.innerHTML = "";
 
+        const DEFAULT_IMAGE = IMAGE_BASE + "default.png";
+        const safeImageUrl = (url) => {
+          try {
+            const parsed = new URL(url, IMAGE_BASE);
+            return parsed.protocol === "https:" ? parsed.href : DEFAULT_IMAGE;
+          } catch {
+            return DEFAULT_IMAGE;
+          }
+        };
+
         Object.entries(data).forEach(([name, infos]) => {
           const div = document.createElement("div");
           div.className = "pnj";
 
           const img = document.createElement("img");
-          const isCustom = infos.image_url && !infos.image_url.includes("default.png");
-          img.src = infos.image_url || IMAGE_BASE + "default.png";
+          const isCustom = typeof infos.image_url === "string" && !infos.image_url.includes("default.png");
+          img.src = typeof infos.image_url === "string" ? safeImageUrl(infos.image_url) : DEFAULT_IMAGE;
           img.alt = name;
           img.onerror = () => {
-            img.src = IMAGE_BASE + "default.png";
+            img.onerror = null;
+            img.src = DEFAULT_IMAGE;
           };
 
           const info = document.createElement("div");
